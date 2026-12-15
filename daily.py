@@ -3,7 +3,7 @@
 daily.py — personal daily dashboard
 
 Shows:
-  • Indian and US market indices / tracked holdings with valuation & P&L
+  • Indian and US market indices / tracked holdings with valuation, P&L & targets
   • Sell timing tracker (did I sell on time?)
   • Brent crude and 24K gold (10 g)
   • US Federal Funds rate
@@ -55,19 +55,19 @@ INDIA_INDICES = [
     {"name": "Sensex", "symbol": "%5EBSESN"},
 ]
 
-# Purchase prices and quantities for tracked holdings.
-# Set "qty" to None if you want to fill it in later.
+# Purchase prices, quantities, and targets for tracked holdings.
+# Set "qty" or "target" to None if you want to fill it in later.
 US_HOLDINGS = [
-    {"name": "BRK-B", "symbol": "BRK-B", "buy": 497.96, "qty": None},
-    {"name": "Accenture", "symbol": "ACN", "buy": 255.63, "qty": None},
+    {"name": "BRK-B", "symbol": "BRK-B", "buy": 497.96, "qty": 0.1998, "target": 600.00},
+    {"name": "Accenture", "symbol": "ACN", "buy": 255.63, "qty": 7, "target": 300.00},
 ]
 
 INDIA_HOLDINGS = [
-    {"name": "GoldBees", "symbol": "GOLDBEES.NS", "buy": 106.70, "qty": None},
-    {"name": "HINDUNILVR", "symbol": "HINDUNILVR.NS", "buy": 2108.48, "qty": 41},
-    {"name": "ITC", "symbol": "ITC.NS", "buy": 309.00, "qty": 647},
-    {"name": "DMart", "symbol": "DMART.NS", "buy": 4090.35, "qty": 21},
-    {"name": "TCS", "symbol": "TCS.NS", "buy": 3081.04, "qty": 2568},
+    {"name": "GoldBees", "symbol": "GOLDBEES.NS", "buy": 106.70, "qty": None, "target": None},
+    {"name": "HINDUNILVR", "symbol": "HINDUNILVR.NS", "buy": 2108.48, "qty": 98, "target": 2450.00},
+    {"name": "ITC", "symbol": "ITC.NS", "buy": 309.00, "qty": 647, "target": 400.00},
+    {"name": "DMart", "symbol": "DMART.NS", "buy": 4090.35, "qty": 21, "target": 4400.00},
+    {"name": "TCS", "symbol": "TCS.NS", "buy": 3081.04, "qty": 2568, "target": 3400.00},
 ]
 
 # Sold holdings tracker: compare sell price against current market price.
@@ -142,13 +142,13 @@ HTTP.headers.update(HEADERS)
 # Display helpers
 # ---------------------------------------------------------------------------
 
-def line(char="=", width=60):
+def line(char="=", width=80):
     print(char * width)
 
 
 def header(text):
     print(f"\n{text}")
-    line("-", 60)
+    line("-", 80)
 
 
 def yahoo_chart(symbol, timeout=8):
@@ -327,7 +327,7 @@ def show_currency():
 # ---------------------------------------------------------------------------
 
 def fetch_quote(stock):
-    """Fetch a quote and compare it with the configured purchase price & qty."""
+    """Fetch a quote and compare it with purchase price, qty, and target."""
     try:
         meta = yahoo_chart(stock["symbol"])
         price = float(meta["regularMarketPrice"])
@@ -337,6 +337,7 @@ def fetch_quote(stock):
 
         buy = stock.get("buy")
         qty = stock.get("qty")
+        target = stock.get("target")
 
         if buy is None:
             performance = None
@@ -348,6 +349,17 @@ def fetch_quote(stock):
             # Percentage rise required from the current price to reach buy price.
             performance = (buy - price) / price * 100 if price else None
             performance_label = "TO BREAKEVEN"
+
+        if target is None or price == 0:
+            target_pct = None
+            target_hit = False
+        elif price >= target:
+            target_pct = (price - target) / target * 100 if target else 0.0
+            target_hit = True
+        else:
+            # Percentage rise required from current price to achieve target.
+            target_pct = (target - price) / price * 100
+            target_hit = False
 
         current_value = price * qty if qty is not None else None
         invested_value = buy * qty if (buy is not None and qty is not None) else None
@@ -365,6 +377,9 @@ def fetch_quote(stock):
             "pct": round((price - prev) / prev * 100, 2),
             "buy": buy,
             "qty": qty,
+            "target": target,
+            "target_pct": target_pct,
+            "target_hit": target_hit,
             "current_value": current_value,
             "invested_value": invested_value,
             "pnl_amount": pnl_amount,
@@ -405,30 +420,44 @@ def format_market_number(value, currency, signed=False):
     return f"{value:+,.2f}" if signed else f"{value:,.2f}"
 
 
+def format_qty(qty):
+    """Format integer and fractional quantities cleanly."""
+    if qty is None:
+        return "-"
+    if isinstance(qty, int) or float(qty).is_integer():
+        return f"{int(qty):,}"
+    return f"{qty:,.4f}".rstrip("0").rstrip(".")
+
+
 def print_market_group(title, stocks, currency, is_holdings=False):
-    """Print prices, daily moves, and (for holdings) qty, value, and P&L."""
+    """Print prices, daily moves, and (for holdings) qty, value, P&L & targets."""
     print()
     print(f"  {title}")
 
     if not is_holdings:
-        print(f"  {'NAME':<18} {'PRICE':>13} {'DAY CHANGE':>21}")
+        header_row = f"  {'NAME':<18}   {'PRICE':>13}   {'DAY CHANGE':>22}"
+        print(header_row)
+        print("  " + "-" * (len(header_row) - 2))
         for stock in stocks:
             quote = fetch_quote(stock)
             if quote is None:
-                print(f"  {stock['name']:<18} Could not fetch")
+                print(f"  {stock['name']:<18}   Could not fetch")
                 continue
 
             price_text = format_market_number(quote["price"], currency)
             change_amount = format_market_number(quote["change"], currency, signed=True)
             change = f"{change_amount} ({quote['pct']:+.2f}%)"
-            print(f"  {quote['name']:<18} {price_text:>13} {change:>21}")
+            print(f"  {quote['name']:<18}   {price_text:>13}   {change:>22}")
         return
 
-    print(
-        f"  {'NAME':<14} {'QTY':>6} {'PRICE':>11} {'DAY CHANGE':>19} "
-        f"{'BUY PRICE':>11} {'CURR VALUE':>15} {'P&L AMT':>15} "
-        f"{'PROFIT % / TO BREAKEVEN':>23}"
+    header_row = (
+        f"  {'NAME':<14}   {'QTY':>8}   {'PRICE':>11}   {'DAY CHANGE':>20}   "
+        f"{'BUY PRICE':>11}   {'CURR VALUE':>14}   {'P&L AMT':>14}   "
+        f"{'PROFIT % / TO BREAKEVEN':>24}   {'TARGET':>10}   {'% TO TARGET':>13}"
     )
+    divider = "  " + "-" * (len(header_row) - 2)
+    print(header_row)
+    print(divider)
 
     total_invested = 0.0
     total_current = 0.0
@@ -437,10 +466,10 @@ def print_market_group(title, stocks, currency, is_holdings=False):
     for stock in stocks:
         quote = fetch_quote(stock)
         if quote is None:
-            print(f"  {stock['name']:<14} Could not fetch")
+            print(f"  {stock['name']:<14}   Could not fetch")
             continue
 
-        qty_text = f"{quote['qty']:,}" if quote["qty"] is not None else "-"
+        qty_text = format_qty(quote["qty"])
         price_text = format_market_number(quote["price"], currency)
         change_amount = format_market_number(quote["change"], currency, signed=True)
         change = f"{change_amount} ({quote['pct']:+.2f}%)"
@@ -465,15 +494,27 @@ def print_market_group(title, stocks, currency, is_holdings=False):
                 f"{quote['performance']:.2f}%"
             )
 
+        target_text = (
+            format_market_number(quote["target"], currency)
+            if quote["target"] is not None else "-"
+        )
+        if quote["target_pct"] is None:
+            target_req_text = "-"
+        elif quote["target_hit"]:
+            target_req_text = f"HIT (+{quote['target_pct']:.2f}%)"
+        else:
+            target_req_text = f"+{quote['target_pct']:.2f}%"
+
         if quote["invested_value"] is not None and quote["current_value"] is not None:
             total_invested += quote["invested_value"]
             total_current += quote["current_value"]
             has_totals = True
 
         print(
-            f"  {quote['name']:<14} {qty_text:>6} {price_text:>11} "
-            f"{change:>19} {buy_text:>11} {curr_val_text:>15} "
-            f"{pnl_amt_text:>15} {performance_text:>23}"
+            f"  {quote['name']:<14}   {qty_text:>8}   {price_text:>11}   "
+            f"{change:>20}   {buy_text:>11}   {curr_val_text:>14}   "
+            f"{pnl_amt_text:>14}   {performance_text:>24}   "
+            f"{target_text:>10}   {target_req_text:>13}"
         )
 
     if has_totals and total_invested > 0:
@@ -483,10 +524,11 @@ def print_market_group(title, stocks, currency, is_holdings=False):
         tot_pnl_text = format_market_number(total_pnl, currency, signed=True)
         tot_pct_text = f"{total_pct:+.2f}%"
 
-        print("  " + "-" * 119)
+        print(divider)
         print(
-            f"  {'TOTAL':<14} {'':>6} {'':>11} {'':>19} {'':>11} "
-            f"{tot_curr_text:>15} {tot_pnl_text:>15} {tot_pct_text:>23}"
+            f"  {'TOTAL':<14}   {'':>8}   {'':>11}   {'':>20}   {'':>11}   "
+            f"{tot_curr_text:>14}   {tot_pnl_text:>14}   {tot_pct_text:>24}   "
+            f"{'':>10}   {'':>13}"
         )
 
 
@@ -496,11 +538,14 @@ def show_sold_tracker():
         return
 
     header("SELL TIMING TRACKER (Did I sell on time?)")
-    print(
-        f"  {'NAME':<14} {'QTY':>6} {'SELL PRICE':>12} {'CURR PRICE':>12} "
-        f"{'SOLD VALUE':>15} {'CURR VALUE':>15} {'GAIN/LOSS AMT':>15} "
-        f"{'GAIN/LOSS %':>12} {'VERDICT':>14}"
+    header_row = (
+        f"  {'NAME':<14}   {'QTY':>8}   {'SELL PRICE':>12}   {'CURR PRICE':>12}   "
+        f"{'SOLD VALUE':>15}   {'CURR VALUE':>15}   {'GAIN/LOSS AMT':>15}   "
+        f"{'GAIN/LOSS %':>12}   {'VERDICT':>14}"
     )
+    divider = "  " + "-" * (len(header_row) - 2)
+    print(header_row)
+    print(divider)
 
     totals_by_currency = {}
 
@@ -510,7 +555,7 @@ def show_sold_tracker():
             meta = yahoo_chart(item["symbol"])
             curr_price = float(meta["regularMarketPrice"])
         except (requests.RequestException, ValueError, KeyError, TypeError):
-            print(f"  {item['name']:<14} Could not fetch")
+            print(f"  {item['name']:<14}   Could not fetch")
             continue
 
         sell_price = float(item["sell"])
@@ -531,18 +576,18 @@ def show_sold_tracker():
         totals["curr"] += curr_value
 
         print(
-            f"  {item['name']:<14} {qty:>6,} "
-            f"{format_market_number(sell_price, currency):>12} "
-            f"{format_market_number(curr_price, currency):>12} "
-            f"{format_market_number(sold_value, currency):>15} "
-            f"{format_market_number(curr_value, currency):>15} "
-            f"{format_market_number(diff_amt, currency, signed=True):>15} "
-            f"{diff_pct:>+11.2f}% "
+            f"  {item['name']:<14}   {format_qty(qty):>8}   "
+            f"{format_market_number(sell_price, currency):>12}   "
+            f"{format_market_number(curr_price, currency):>12}   "
+            f"{format_market_number(sold_value, currency):>15}   "
+            f"{format_market_number(curr_value, currency):>15}   "
+            f"{format_market_number(diff_amt, currency, signed=True):>15}   "
+            f"{diff_pct:>+11.2f}%   "
             f"{verdict:>14}"
         )
 
     if totals_by_currency:
-        print("  " + "-" * 123)
+        print(divider)
         for currency, totals in totals_by_currency.items():
             tot_sold = totals["sold"]
             tot_curr = totals["curr"]
@@ -551,11 +596,11 @@ def show_sold_tracker():
             tot_verdict = "NET GOOD" if tot_diff >= 0 else "NET EARLY"
             label = f"TOTAL ({currency})"
             print(
-                f"  {label:<14} {'':>6} {'':>12} {'':>12} "
-                f"{format_market_number(tot_sold, currency):>15} "
-                f"{format_market_number(tot_curr, currency):>15} "
-                f"{format_market_number(tot_diff, currency, signed=True):>15} "
-                f"{tot_pct:>+11.2f}% "
+                f"  {label:<14}   {'':>8}   {'':>12}   {'':>12}   "
+                f"{format_market_number(tot_sold, currency):>15}   "
+                f"{format_market_number(tot_curr, currency):>15}   "
+                f"{format_market_number(tot_diff, currency, signed=True):>15}   "
+                f"{tot_pct:>+11.2f}%   "
                 f"{tot_verdict:>14}"
             )
 
@@ -892,7 +937,7 @@ def main():
         else "Good evening"
     )
 
-    line("=", 60)
+    line("=", 80)
     print(f"\n{greeting}, {NAME}!")
     print(f"{day_str} | {time_str} IST")
 
@@ -904,7 +949,7 @@ def main():
         print(f"Local: {local_time} {local_zone}, {local_day}")
 
     print()
-    line("=", 60)
+    line("=", 80)
 
     show_markets()
 
@@ -932,15 +977,15 @@ def main():
     # Run `python3 daily.py --movers` when you want them.
     if "--movers" in sys.argv:
         print()
-        line("=", 60)
+        line("=", 80)
         print("TOP MOVERS")
-        line("-", 60)
+        line("-", 80)
         get_top_movers_nse()
         get_top_movers_us("NYSE", NYSE_SYMBOLS)
         get_top_movers_us("Nasdaq", NASDAQ_SYMBOLS)
 
     print()
-    line("=", 60)
+    line("=", 80)
     print()
 
 
