@@ -48,14 +48,12 @@ h1{{margin:6px 0 5px;font-size:clamp(30px,4vw,44px);letter-spacing:-.04em;color:
 .sub{{color:var(--muted);font-size:15px}}
 .stamp{{border:1px solid var(--line);background:var(--surface);padding:11px 15px;border-radius:12px;color:var(--muted);font-size:11px;letter-spacing:.08em}}
 .stamp strong{{color:var(--text);display:block;font-size:14px;letter-spacing:0;margin-top:4px}}
-.notice{{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:13px 16px;color:#2b2b2b;font-size:14px;line-height:1.55;margin-bottom:18px}}
 .panel{{border:1px solid var(--line);background:var(--panel);border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.06)}}
 .panel-head{{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--surface)}}
 .panel-head h2{{margin:0;font-size:14px;letter-spacing:.08em;color:var(--text)}}
 .status{{color:#1b7a43;font-size:12px;font-weight:700;letter-spacing:.1em}}
 .scroll{{overflow-x:auto;padding:20px 22px 24px}}
 pre{{margin:0;color:#111111;font:15px/1.75 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;white-space:pre}}
-footer{{color:var(--muted);font-size:13px;margin-top:18px;line-height:1.6}}
 @media(max-width:650px){{.wrap{{width:calc(100% - 20px);padding-top:22px}}.scroll{{padding:14px 12px 18px}}pre{{font-size:12.5px;line-height:1.65}}.panel-head{{padding:14px}}}}
 </style>
 </head>
@@ -63,14 +61,12 @@ footer{{color:var(--muted);font-size:13px;margin-top:18px;line-height:1.6}}
 <main class="wrap">
 <header class="top">
 <div><div class="eyebrow">Personal intelligence</div><h1>Daily Dashboard</h1><div class="sub">Markets · Portfolio · Commodities · Global indicators</div></div>
-<div class="stamp">LAST GENERATED<strong>{escape(timestamp)}</strong></div>
+<div class="stamp">LAST UPDATED<strong>{escape(timestamp)}</strong></div>
 </header>
-<div class="notice">This is a manually refreshed daily snapshot, not a real-time trading terminal. Quotes and indicators depend on third-party data providers and may be delayed or unavailable.</div>
 <section class="panel">
 <div class="panel-head"><h2>DAILY MARKET &amp; WORLD BRIEFING</h2><span class="status">● GENERATED</span></div>
 <div class="scroll"><pre>{escape(dashboard_text)}</pre></div>
 </section>
-<footer>Refresh manually from the GitHub Actions tab. Verify prices with your broker before making investment decisions.</footer>
 </main>
 </body>
 </html>
