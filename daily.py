@@ -4,7 +4,7 @@ daily.py — personal daily dashboard
 
 Shows:
   • Indian and US market indices / tracked holdings with valuation, P&L & targets
-  • Sell timing tracker (did I sell on time?)
+  • Sell timing tracker (did I sell on time?) with exit date & time elapsed
   • Brent crude and 24K gold (10 g)
   • US Federal Funds rate
   • Weather and air quality for selected cities
@@ -15,6 +15,7 @@ Shows:
 macOS / Windows / Linux compatible. Requires Python 3.9+ and requests.
 """
 
+import calendar
 import json
 import os
 import re
@@ -71,7 +72,8 @@ INDIA_HOLDINGS = [
 ]
 
 # Sold holdings tracker: compare sell price against current market price.
-# Add future sells here with currency set to "Rs." or "$".
+# Add future sells here with currency set to "Rs." or "$", and exit_date as
+# "YYYY-MM-DD" (e.g. "2026-12-14") or "14 Dec 2026".
 SOLD_HOLDINGS = [
     {
         "name": "HDFC Bank",
@@ -79,6 +81,7 @@ SOLD_HOLDINGS = [
         "sell": 871.00,
         "qty": 246,
         "currency": "Rs.",
+        "exit_date": "2026-12-14",
     },
 ]
 
@@ -164,6 +167,42 @@ def yahoo_chart(symbol, timeout=8):
     if not result:
         raise ValueError(f"No Yahoo Finance result for {symbol}")
     return result[0]["meta"]
+
+
+def parse_exit_date(date_str):
+    """Parse an exit date string in YYYY-MM-DD or DD Mon YYYY format."""
+    if not date_str:
+        return None
+    for fmt in ("%Y-%m-%d", "%d %b %Y", "%d %B %Y"):
+        try:
+            return datetime.strptime(date_str.strip(), fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def format_since(exit_dt, today_dt):
+    """Return exact years, months, and days elapsed since exit_dt."""
+    if exit_dt is None:
+        return "-"
+    if exit_dt >= today_dt:
+        return "0y 0m 0d"
+
+    years = today_dt.year - exit_dt.year
+    months = today_dt.month - exit_dt.month
+    days = today_dt.day - exit_dt.day
+
+    if days < 0:
+        months -= 1
+        prev_year = today_dt.year if today_dt.month > 1 else today_dt.year - 1
+        prev_month = today_dt.month - 1 if today_dt.month > 1 else 12
+        days += calendar.monthrange(prev_year, prev_month)[1]
+
+    if months < 0:
+        years -= 1
+        months += 12
+
+    return f"{years}y {months}m {days}d"
 
 
 # ---------------------------------------------------------------------------
@@ -537,11 +576,14 @@ def show_sold_tracker():
     if not SOLD_HOLDINGS:
         return
 
+    today_ist = datetime.now(IST).date()
+
     header("SELL TIMING TRACKER (Did I sell on time?)")
     header_row = (
-        f"  {'NAME':<14}   {'QTY':>8}   {'SELL PRICE':>12}   {'CURR PRICE':>12}   "
-        f"{'SOLD VALUE':>15}   {'CURR VALUE':>15}   {'GAIN/LOSS AMT':>15}   "
-        f"{'GAIN/LOSS %':>12}   {'VERDICT':>14}"
+        f"  {'NAME':<14}   {'EXIT DATE':>12}   {'SINCE':>11}   {'QTY':>8}   "
+        f"{'SELL PRICE':>12}   {'CURR PRICE':>12}   {'SOLD VALUE':>15}   "
+        f"{'CURR VALUE':>15}   {'GAIN/LOSS AMT':>15}   {'GAIN/LOSS %':>12}   "
+        f"{'VERDICT':>14}"
     )
     divider = "  " + "-" * (len(header_row) - 2)
     print(header_row)
@@ -551,11 +593,18 @@ def show_sold_tracker():
 
     for item in SOLD_HOLDINGS:
         currency = item.get("currency", "Rs.")
+        exit_dt = parse_exit_date(item.get("exit_date"))
+        exit_date_text = exit_dt.strftime("%d %b %Y") if exit_dt else "-"
+        since_text = format_since(exit_dt, today_ist)
+
         try:
             meta = yahoo_chart(item["symbol"])
             curr_price = float(meta["regularMarketPrice"])
         except (requests.RequestException, ValueError, KeyError, TypeError):
-            print(f"  {item['name']:<14}   Could not fetch")
+            print(
+                f"  {item['name']:<14}   {exit_date_text:>12}   "
+                f"{since_text:>11}   Could not fetch"
+            )
             continue
 
         sell_price = float(item["sell"])
@@ -576,7 +625,8 @@ def show_sold_tracker():
         totals["curr"] += curr_value
 
         print(
-            f"  {item['name']:<14}   {format_qty(qty):>8}   "
+            f"  {item['name']:<14}   {exit_date_text:>12}   {since_text:>11}   "
+            f"{format_qty(qty):>8}   "
             f"{format_market_number(sell_price, currency):>12}   "
             f"{format_market_number(curr_price, currency):>12}   "
             f"{format_market_number(sold_value, currency):>15}   "
@@ -596,7 +646,8 @@ def show_sold_tracker():
             tot_verdict = "NET GOOD" if tot_diff >= 0 else "NET EARLY"
             label = f"TOTAL ({currency})"
             print(
-                f"  {label:<14}   {'':>8}   {'':>12}   {'':>12}   "
+                f"  {label:<14}   {'':>12}   {'':>11}   {'':>8}   "
+                f"{'':>12}   {'':>12}   "
                 f"{format_market_number(tot_sold, currency):>15}   "
                 f"{format_market_number(tot_curr, currency):>15}   "
                 f"{format_market_number(tot_diff, currency, signed=True):>15}   "
