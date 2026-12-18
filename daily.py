@@ -65,7 +65,6 @@ US_HOLDINGS = [
 
 INDIA_HOLDINGS = [
     {"name": "GoldBees", "symbol": "GOLDBEES.NS", "buy": 106.70, "qty": None, "target": None},
-    {"name": "HINDUNILVR", "symbol": "HINDUNILVR.NS", "buy": 2108.48, "qty": 98, "target": 2450.00},
     {"name": "ITC", "symbol": "ITC.NS", "buy": 309.00, "qty": 647, "target": 400.00},
     {"name": "DMart", "symbol": "DMART.NS", "buy": 4090.35, "qty": 21, "target": 4400.00},
     {"name": "TCS", "symbol": "TCS.NS", "buy": 3081.04, "qty": 2568, "target": 3400.00},
@@ -82,6 +81,14 @@ SOLD_HOLDINGS = [
         "qty": 246,
         "currency": "Rs.",
         "exit_date": "2026-12-14",
+    },
+    {
+        "name": "HINDUNILVR",
+        "symbol": "HINDUNILVR.NS",
+        "sell": 2140.01,
+        "qty": 98,
+        "currency": "Rs.",
+        "exit_date": "2026-12-18",
     },
 ]
 
@@ -981,64 +988,3 @@ def main():
     time_str = now_ist.strftime("%I:%M %p").lstrip("0")
 
     # Greet on the clock you are actually living by, not on IST.
-    hour = now_local.hour
-    greeting = (
-        "Good morning" if hour < 12
-        else "Good afternoon" if hour < 17
-        else "Good evening"
-    )
-
-    line("=", 80)
-    print(f"\n{greeting}, {NAME}!")
-    print(f"{day_str} | {time_str} IST")
-
-    # Only print a second clock when you are not in India.
-    if now_local.utcoffset() != now_ist.utcoffset():
-        local_zone = now_local.tzname() or "local"
-        local_time = now_local.strftime("%I:%M %p").lstrip("0")
-        local_day = now_local.strftime("%a, %d %b")
-        print(f"Local: {local_time} {local_zone}, {local_day}")
-
-    print()
-    line("=", 80)
-
-    show_markets()
-
-    # Fetch USD->INR once; reuse for the commodity conversions below.
-    usd_inr = get_usd_inr()
-
-    header("COMMODITIES & RATES")
-    get_crude_oil_inr(usd_inr)
-    get_gold_inr(usd_inr)
-    get_fed_rate()
-
-    header("WEATHER (coldest first)")
-    show_weather()
-
-    header("AIR QUALITY INDEX (cleanest first)")
-    show_aqi()
-
-    header("CURRENCY RATES (rupee strongest first)")
-    show_currency()
-
-    header("GDP PER CAPITA (US$, highest first)")
-    show_gdp_per_capita()
-
-    # Top movers are off by default: this costs many separate requests.
-    # Run `python3 daily.py --movers` when you want them.
-    if "--movers" in sys.argv:
-        print()
-        line("=", 80)
-        print("TOP MOVERS")
-        line("-", 80)
-        get_top_movers_nse()
-        get_top_movers_us("NYSE", NYSE_SYMBOLS)
-        get_top_movers_us("Nasdaq", NASDAQ_SYMBOLS)
-
-    print()
-    line("=", 80)
-    print()
-
-
-if __name__ == "__main__":
-    main()
