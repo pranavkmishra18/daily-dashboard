@@ -3,6 +3,7 @@
 daily.py — personal daily dashboard
 
 Shows:
+  • Life timer, 2027 countdown, and 2027 goals tracker
   • Indian and US market indices / tracked holdings with valuation, P&L & targets
   • Sell timing tracker (did I sell on time?) with exit date & time elapsed
   • Brent crude and 24K gold (10 g)
@@ -21,7 +22,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -32,9 +33,22 @@ import requests
 # ---------------------------------------------------------------------------
 
 NAME = "Pranav"
+BIRTH_DATE = date(1995, 5, 18)
 
 # India has no daylight-saving time. This fixed offset is correct year-round.
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
+
+# Update "status" to "Completed" as you achieve each goal.
+GOALS_2027 = [
+    {"goal": "Follow Routine (WakeUp to Sleep)", "status": "To Be Achieved"},
+    {"goal": "85 Kgs & Abs", "status": "To Be Achieved"},
+    {"goal": "Learn French & Achieve CA PR", "status": "To Be Achieved"},
+    {"goal": "Best in Data Engineering", "status": "To Be Achieved"},
+    {"goal": "Regular Cool Content Creator", "status": "To Be Achieved"},
+    {"goal": "Learn Basic Guitar", "status": "To Be Achieved"},
+    {"goal": "Lko Flat", "status": "To Be Achieved"},
+    {"goal": "Read 10 Books", "status": "To Be Achieved"},
+]
 
 CITIES = [
     {"name": "Bengaluru", "lat": 12.9716, "lon": 77.5946},
@@ -188,28 +202,69 @@ def parse_exit_date(date_str):
     return None
 
 
-def format_since(exit_dt, today_dt):
-    """Return exact years, months, and days elapsed since exit_dt."""
-    if exit_dt is None:
-        return "-"
-    if exit_dt >= today_dt:
-        return "0y 0m 0d"
+def elapsed_ymd(start_dt, end_dt):
+    """Return (years, months, days) elapsed from start_dt to end_dt."""
+    if start_dt is None or start_dt >= end_dt:
+        return 0, 0, 0
 
-    years = today_dt.year - exit_dt.year
-    months = today_dt.month - exit_dt.month
-    days = today_dt.day - exit_dt.day
+    years = end_dt.year - start_dt.year
+    months = end_dt.month - start_dt.month
+    days = end_dt.day - start_dt.day
 
     if days < 0:
         months -= 1
-        prev_year = today_dt.year if today_dt.month > 1 else today_dt.year - 1
-        prev_month = today_dt.month - 1 if today_dt.month > 1 else 12
+        prev_year = end_dt.year if end_dt.month > 1 else end_dt.year - 1
+        prev_month = end_dt.month - 1 if end_dt.month > 1 else 12
         days += calendar.monthrange(prev_year, prev_month)[1]
 
     if months < 0:
         years -= 1
         months += 12
 
+    return years, months, days
+
+
+def format_since(exit_dt, today_dt):
+    """Return exact years, months, and days elapsed since exit_dt."""
+    if exit_dt is None:
+        return "-"
+    years, months, days = elapsed_ymd(exit_dt, today_dt)
     return f"{years}y {months}m {days}d"
+
+
+def format_time_passed(birth_dt, today_dt):
+    """Return readable years, months, and days elapsed since birth_dt."""
+    years, months, days = elapsed_ymd(birth_dt, today_dt)
+    return f"{years} years, {months} months, {days} days"
+
+
+def format_2027_days_left(today_dt):
+    """Return days left in 2027 (negative count while still in 2026)."""
+    start_2027 = date(2027, 1, 1)
+    end_2027 = date(2027, 12, 31)
+
+    if today_dt < start_2027:
+        days = (today_dt - start_2027).days  # negative, e.g. -10
+        return f"{days} days left"
+    if today_dt <= end_2027:
+        days = (end_2027 - today_dt).days + 1  # 365 on Jan 1 -> 1 on Dec 31
+        unit = "day" if days == 1 else "days"
+        return f"{days} {unit} left"
+    return "0 days left"
+
+
+# ---------------------------------------------------------------------------
+# 2027 Goals
+# ---------------------------------------------------------------------------
+
+def show_goals():
+    """Display 2027 goals and their completion status."""
+    header("2027 GOALS")
+    header_row = f"  {'#':>2}   {'GOAL':<36}   {'STATUS':<16}"
+    print(header_row)
+    print("  " + "-" * (len(header_row) - 2))
+    for i, item in enumerate(GOALS_2027, start=1):
+        print(f"  {i:>2}.  {item['goal']:<36}   {item['status']:<16}")
 
 
 # ---------------------------------------------------------------------------
@@ -983,6 +1038,7 @@ def show_markets():
 def main():
     now_local = datetime.now().astimezone()
     now_ist = now_local.astimezone(IST)
+    today_ist = now_ist.date()
 
     day_str = now_ist.strftime("%a, %d %b %Y")
     time_str = now_ist.strftime("%I:%M %p").lstrip("0")
@@ -1007,8 +1063,13 @@ def main():
         print(f"Local: {local_time} {local_zone}, {local_day}")
 
     print()
+    print(f"Time Passed:    {format_time_passed(BIRTH_DATE, today_ist)}")
+    print(f"2027 Days Left: {format_2027_days_left(today_ist)}")
+
+    print()
     line("=", 80)
 
+    show_goals()
     show_markets()
 
     # Fetch USD->INR once; reuse for the commodity conversions below.
