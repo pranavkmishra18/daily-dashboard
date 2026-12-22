@@ -48,6 +48,7 @@ GOALS_2027 = [
     {"goal": "Learn Basic Guitar", "status": "To Be Achieved"},
     {"goal": "Lko Flat", "status": "To Be Achieved"},
     {"goal": "Read 10 Books", "status": "To Be Achieved"},
+    {"goal": "Start saying No, Being Selfish, Guilt Free", "status": "To Be Achieved"},
 ]
 
 CITIES = [
