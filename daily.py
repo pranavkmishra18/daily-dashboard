@@ -261,11 +261,12 @@ def format_2027_days_left(today_dt):
 def show_goals():
     """Display 2027 goals and their completion status."""
     header("2027 GOALS")
-    header_row = f"  {'#':>2}   {'GOAL':<36}   {'STATUS':<16}"
+    goal_width = max(36, *(len(item["goal"]) for item in GOALS_2027))
+    header_row = f"  {'#':>2}   {'GOAL':<{goal_width}}   {'STATUS':<16}"
     print(header_row)
     print("  " + "-" * (len(header_row) - 2))
     for i, item in enumerate(GOALS_2027, start=1):
-        print(f"  {i:>2}.  {item['goal']:<36}   {item['status']:<16}")
+        print(f"  {i:>2}.  {item['goal']:<{goal_width}}   {item['status']:<16}")
 
 
 # ---------------------------------------------------------------------------
